@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <span class="eyebrow">{{ full_name }} · Futures backtesting for AI assistants</span>
+      <h1>Run it back on the tape <em>before</em> you trade it.</h1>
+      <p class="lede">Describe a strategy to Claude, ChatGPT or Cursor in plain English. {{ app_name }} runs it on 1-minute NQ, ES and gold data with real costs, and files every result in your private vault.</p>
+      <div class="row">
+        <a class="btn primary" href="/signup">Start with {{ free_credits }} free tests</a>
+        <a class="btn ghost" href="#sample">See a real report</a>
+      </div>
+      <p class="small faint" style="margin-top:16px">No card needed. No code, no CSV files, no data feeds to wire up.</p>
+    </div>
+    <div class="chatmock" aria-label="Example conversation">
+      <div class="bubble user">Backtest a 30 minute opening range breakout on NQ. Stop at the middle of the range, target 2R, flat by 3:55.</div>
+      <div class="bubble tool">⚙ {{ app_name|lower }}.run_backtest · NQ · 5m · bracket stop orders</div>
+      {% if sample %}{% set s = sample.stats %}
+      <div class="mini-report">
+        <div class="row small" style="margin-bottom:10px">
+          <b>NQ 30m ORB, 2R target</b><span class="spacer"></span>
+          <span class="faint">{{ s.first_date }} → {{ s.last_date }}</span>
+        </div>
+        <div class="stats">
+          <div><div class="k">Trades</div><div class="v">{{ "{:,}".format(s.trades) }}</div></div>
+          <div><div class="k">Win rate</div><div class="v">{{ s.win_rate }}%</div></div>
+          <div><div class="k">Profit factor</div><div class="v">{{ s.profit_factor }}</div></div>
+          <div><div class="k">Net P&amp;L</div><div class="v {{ 'pos' if s.net_pnl > 0 else 'neg' }}">{{ s.net_pnl|money }}</div></div>
+          <div><div class="k">Max drawdown</div><div class="v neg">{{ s.max_drawdown|money }}</div></div>
+          <div><div class="k">Sharpe</div><div class="v">{{ s.sharpe|num }}</div></div>
+        </div>
+        <div class="verdict {{ s.verdict.tone }}" style="margin-top:10px;padding:10px 12px">
+          <div class="icon">{{ {'good':'✓','ok':'i','warn':'!','bad':'✕'}[s.verdict.tone] }}</div>
+          <div><b style="font-size:14px">{{ s.verdict.label }}</b><span class="small muted">{{ s.verdict.text }}</span></div>
+        </div>
+      </div>
+      <div class="bubble" style="margin:12px 0 0;color:var(--muted)">{{ s.verdict.label }}, across {{ "{:,}".format(s.trades) }} trades after commissions and a tick of slippage each way. Want me to try it only on gap days, or switch to ES?</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <span class="eyebrow">How it works</span>
+    <h2>Three steps. About two minutes.</h2>
+    <div class="grid g3 steps" style="margin-top:28px">
+      <div class="card"><div class="n">01 · CONNECT</div><h3>Paste one link</h3><p class="muted">Sign up and copy your private connector link into Claude, ChatGPT or Cursor. That's the whole setup.</p></div>
+      <div class="card"><div class="n">02 · DESCRIBE</div><h3>Talk like a trader</h3><p class="muted">"Fade the first push above VWAP after 10am on ES." Your AI turns it into exact rules and runs the test.</p></div>
+      <div class="card"><div class="n">03 · INSPECT</div><h3>Every trade, on file</h3><p class="muted">Equity curve, drawdown, year-by-year results and the full trade log land in your vault. Compare, tag and re-run any time.</p></div>
+    </div>
+  </section>
+
+  <section class="section" id="sample">
+    <span class="eyebrow">A real report, generated just now</span>
+    <h2>This is what you get back.</h2>
+    {% if sample %}{% set s = sample.stats %}
+    <p class="muted">The opening range breakout from above, run by the same engine you'll use, on the data currently loaded ({{ s.first_date }} → {{ s.last_date }}{% if sample.demo %}, <b>synthetic demo data</b>{% endif %}). We show it as it came out, flattering or not.</p>
+    <div class="card" style="margin-top:20px">
+      <div class="legend"><span style="--c:var(--s1)">Closed-trade equity, 1 contract, after costs</span></div>
+      <div class="chart" id="eq"></div>
+      <div class="legend" style="margin-top:14px"><span style="--c:var(--neg)">Drawdown from peak</span></div>
+      <div class="chart" id="dd"></div>
+    </div>
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card"><div class="muted small">Exit reasons</div>
+        {% for k, v in s.exit_reasons.items() %}<div class="row small"><span>{{ k.replace('_',' ') }}</span><span class="spacer"></span><span class="num">{{ v }}</span></div>{% endfor %}
+      </div>
+      <div class="card"><div class="muted small">Long vs short</div>
+        <div class="row small"><span>Long</span><span class="spacer"></span><span class="num">{{ s.long.trades }} · {{ s.long.net|money }}</span></div>
+        <div class="row small"><span>Short</span><span class="spacer"></span><span class="num">{{ s.short.trades }} · {{ s.short.net|money }}</span></div>
+      </div>
+      <div class="card"><div class="muted small">Consistency</div>
+        <div class="row small"><span>Profitable years</span><span class="spacer"></span><span class="num">{{ s.profitable_years }} / {{ s.years }}</span></div>
+        <div class="row small"><span>Worst losing streak</span><span class="spacer"></span><span class="num">{{ s.max_consecutive_losses }}</span></div>
+      </div>
+    </div>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const eq = {{ sample.equity|tojson_safe }};
+        const draw = () => {
+          BP.line(document.getElementById("eq"), [{name: "Equity", color: getComputedStyle(document.documentElement).getPropertyValue("--s1"), points: eq}], {height: 260, label: "Equity curve"});
+          BP.line(document.getElementById("dd"), [{name: "Drawdown", color: getComputedStyle(document.documentElement).getPropertyValue("--neg"), points: BP.drawdown(eq)}], {height: 120, area: true, label: "Drawdown"});
+        };
+        draw(); addEventListener("resize", draw);
+      });
+    </script>
+    {% else %}
+    <p class="muted">Load market data to see a live sample report here.</p>
+    {% endif %}
+  </section>
+
+  <section class="section">
+    <div class="grid g2" style="gap:48px;align-items:start">
+      <div>
+        <span class="eyebrow">Built not to flatter you</span>
+        <h2>Most backtests lie a little. Ours are pessimistic on purpose.</h2>
+        <p class="muted">A strategy that only works with perfect fills doesn't work. Every test assumes the version of events that costs you money.</p>
+      </div>
+      <ul class="rules">
+        <li><b>Minute-by-minute fills.</b> Signals on your timeframe, but stops and targets are tracked on 1-minute bars.</li>
+        <li><b>No free limit fills.</b> Targets and limit entries need price to trade through by a tick.</li>
+        <li><b>Stop first.</b> If a stop and a target are both hit in the same minute, it counts as a loss.</li>
+        <li><b>Real costs.</b> Commission and slippage on every fill, editable per test.</li>
+        <li><b>Gaps hurt.</b> Gap through your stop and you're filled at the open, not your price.</li>
+        <li><b>A straight verdict.</b> Thin sample, one lucky year or breakeven after costs? The report says so.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section">
+    <span class="eyebrow">Inside every report</span>
+    <div class="grid g3" style="margin-top:12px">
+      <div class="card feature"><h3>Equity &amp; drawdown</h3><p class="muted small">Closed-trade equity after costs, with drawdown underneath so the pain is obvious.</p></div>
+      <div class="card feature"><h3>Year by year</h3><p class="muted small">See if the edge is steady or came from one good year. Plus results by hour of day.</p></div>
+      <div class="card feature"><h3>Full trade log</h3><p class="muted small">Every entry and exit with price, reason, MAE and MFE. Sort it, filter it, export it.</p></div>
+      <div class="card feature"><h3>Markets</h3><p class="muted small">NQ, ES and GC, plus micros (MNQ, MES, MGC) with the right dollar values.</p></div>
+      <div class="card feature"><h3>Compare &amp; re-run</h3><p class="muted small">Line up variations side by side, or re-run one with a single change.</p></div>
+      <div class="card feature"><h3>Your vault</h3><p class="muted small">Every test is saved with its exact rules, so you can reproduce it months later.</p></div>
+    </div>
+  </section>
+
+  <section class="section" id="pricing">
+    <span class="eyebrow">Pricing</span>
+    <h2>Pick a plan. Cancel anytime.</h2>
+    <p class="muted">Every account starts with {{ free_credits }} free backtests. One credit = one backtest.</p>
+    <div class="grid g3" style="margin-top:26px">
+      {% for p in plans.values() %}
+      <div class="card price-card {{ 'featured' if p.key == 'trader' }}">
+        <div class="row"><h3 style="margin:0">{{ p.name }}</h3>{% if p.key == 'trader' %}<span class="spacer"></span><span class="pill" style="border-color:var(--accent);color:var(--accent)">Most popular</span>{% endif %}</div>
+        <div class="price" style="margin-top:10px">${{ p.price }}<small>/month</small></div>
+        <div class="muted small">{{ p.blurb }}</div>
+        <ul>{% for f in p.features %}<li>{{ f }}</li>{% endfor %}</ul>
+        <a class="btn {{ 'primary' if p.key == 'trader' }}" href="/signup">Start free</a>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="small faint" style="margin-top:14px">Payments handled by Stripe. Unused credits reset each billing month.</p>
+  </section>
+
+  <section class="section">
+    <span class="eyebrow">Questions</span>
+    <div style="max-width:780px">
+      <details><summary>Which AI assistants work?</summary><p>Anything that supports remote MCP connectors: Claude (web, desktop and mobile), ChatGPT with connectors, and Cursor. You paste your private link once.</p></details>
+      <details><summary>Do I need to know how to code?</summary><p>No. You describe the idea; your assistant writes the rules. You can also paste or edit the rules yourself on the website.</p></details>
+      <details><summary>How much history is there?</summary><p>{% for sym, c in coverage.items() if c %}{{ sym }}: {{ c.first }} to {{ c.last }}. {% endfor %}All 1-minute bars, nearly 24 hours a day.</p></details>
+      <details><summary>Can it test any strategy?</summary><p>Rule-based intraday and swing ideas on price, volume, time and common indicators: moving averages, RSI, ATR, VWAP, opening ranges, prior-day levels and more. It does not handle order-flow, options or discretionary judgment.</p></details>
+      <details><summary>Will a good backtest make me money?</summary><p>Not necessarily. Backtests are hypothetical and built with hindsight. Use them to kill bad ideas fast and to size risk on good ones, not as a promise.</p></details>
+      <details><summary>Is my strategy private?</summary><p>Yes. Your tests are visible only to you. We don't share or trade on them.</p></details>
+    </div>
+  </section>
+
+  <section class="section" style="text-align:center">
+    <h2>Run it back before you run it live.</h2>
+    <p class="muted">{{ free_credits }} free backtests. Takes two minutes to connect.</p>
+    <a class="btn primary" href="/signup">Create your vault</a>
+  </section>
+</main>
+{% endblock %}

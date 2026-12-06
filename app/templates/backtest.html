@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}{{ bt.name }} · {{ full_name }}{% endblock %}
+{% block body %}
+<main class="wrap page">
+  <div class="page-head">
+    <div>
+      <div class="small muted"><a href="/app">Vault</a> / {{ bt.public_id }}</div>
+      <h1>{{ bt.name }}</h1>
+      <div class="row small muted">
+        <span>{{ bt.symbol }} · {{ bt.timeframe }} bars</span>
+        <span>{{ s.first_date }} → {{ s.last_date }}</span>
+        <span>{{ s.sessions }} sessions</span>
+        {% if bt.source == 'ai' %}<span class="pill">Run by AI</span>{% endif %}
+        {% if bt.demo_data %}<span class="pill" style="color:var(--warn);border-color:#4a3c10">Synthetic demo data</span>{% endif %}
+        {% if parent %}<span>Re-run of <a href="/app/b/{{ parent.public_id }}">{{ parent.name }}</a></span>{% endif %}
+      </div>
+    </div>
+    <span class="spacer"></span>
+    <a class="btn sm" href="/app/b/{{ bt.public_id }}/trades.csv">Export CSV</a>
+    <button class="btn sm" onclick="document.getElementById('rerun').classList.toggle('hide')">Edit &amp; re-run</button>
+  </div>
+
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+
+  <div id="rerun" class="card hide" style="margin-bottom:18px">
+    <form method="post" action="/app/b/{{ bt.public_id }}/rerun">
+      <h3>Edit the rules and run again</h3>
+      <p class="small muted">Change anything, e.g. the symbol, stop or dates. The result is saved as a new backtest linked to this one. {% if not plan.tools %}<b>Re-runs need the Trader or Pro plan.</b>{% endif %}</p>
+      <textarea name="spec" spellcheck="false">{{ spec_pretty }}</textarea>
+      <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn primary" {{ 'disabled' if not plan.tools or user.credits <= 0 }}>Re-run · 1 credit</button></div>
+    </form>
+  </div>
+
+  {% set v = s.verdict %}
+  <div class="verdict {{ v.tone }}">
+    <div class="icon" aria-hidden="true">{{ {'good':'✓','ok':'i','warn':'!','bad':'✕'}[v.tone] }}</div>
+    <div><b>{{ v.label }}</b><span class="muted">{{ v.text }}</span></div>
+  </div>
+  {% for w in bt.warnings %}<div class="flash error">{{ w }}</div>{% endfor %}
+
+  {% if s.trades %}
+  <div class="stats" style="margin-top:16px">
+    <div><div class="k">Trades</div><div class="v">{{ "{:,}".format(s.trades) }}</div></div>
+    <div><div class="k">Win rate</div><div class="v">{{ s.win_rate }}%</div></div>
+    <div><div class="k">Profit factor</div><div class="v">{{ s.profit_factor|num }}</div></div>
+    <div><div class="k">Net P&amp;L</div><div class="v {{ 'pos' if s.net_pnl > 0 else 'neg' }}">{{ s.net_pnl|money }}</div></div>
+    <div><div class="k">Avg trade</div><div class="v">{{ s.avg_trade|money }}</div></div>
+    <div><div class="k">Max drawdown</div><div class="v neg">{{ s.max_drawdown|money }}</div></div>
+    <div><div class="k">Sharpe (daily)</div><div class="v">{{ s.sharpe|num }}</div></div>
+    <div><div class="k">Sortino</div><div class="v">{{ s.sortino|num }}</div></div>
+    <div><div class="k">Avg win / avg loss</div><div class="v">{{ s.payoff_ratio|num }}</div></div>
+    <div><div class="k">Worst losing streak</div><div class="v">{{ s.max_consecutive_losses }}</div></div>
+    <div><div class="k">Avg time in trade</div><div class="v">{{ s.avg_minutes_in_trade|num(0) }}m</div></div>
+    <div><div class="k">Commissions paid</div><div class="v">{{ s.commissions|money }}</div></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="legend"><span style="--c:var(--s1)">Closed-trade equity after costs ({{ bt.spec.get('contracts', 1) }} contract{{ 's' if bt.spec.get('contracts', 1) > 1 }})</span></div>
+    <div class="chart" id="eq"></div>
+    <div class="legend" style="margin-top:14px"><span style="--c:var(--neg)">Drawdown from peak</span></div>
+    <div class="chart" id="dd"></div>
+  </div>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <h3>Net P&amp;L by year</h3>
+      <div class="chart" id="years"></div>
+      <div class="table-wrap"><table style="margin-top:10px">
+        <thead><tr><th>Year</th><th class="r">Trades</th><th class="r">Win %</th><th class="r">PF</th><th class="r">Net</th></tr></thead>
+        <tbody>{% for y in s.by_year %}<tr><td>{{ y.year }}</td><td class="r num">{{ y.trades }}</td><td class="r num">{{ y.win_rate|num(1) }}</td><td class="r num">{{ y.profit_factor|num }}</td><td class="r num {{ 'pos' if y.net > 0 else 'neg' }}">{{ y.net|money }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3>By hour of entry <span class="muted small">(New York)</span></h3>
+      <div class="chart" id="hours"></div>
+      <div class="grid g2" style="margin-top:16px">
+        <div>
+          <div class="muted small" style="margin-bottom:6px">Long vs short</div>
+          <dl class="kv">
+            <dt>Long</dt><dd class="num">{{ s.long.trades }} · {{ s.long.win_rate|num(1) }}% · {{ s.long.net|money }}</dd>
+            <dt>Short</dt><dd class="num">{{ s.short.trades }} · {{ s.short.win_rate|num(1) }}% · {{ s.short.net|money }}</dd>
+          </dl>
+        </div>
+        <div>
+          <div class="muted small" style="margin-bottom:6px">Exit reasons</div>
+          <dl class="kv">{% for k, n in s.exit_reasons.items() %}<dt>{{ k.replace('_', ' ') }}</dt><dd class="num">{{ n }}</dd>{% endfor %}</dl>
+        </div>
+      </div>
+      <dl class="kv" style="margin-top:16px">
+        <dt>Largest win / loss</dt><dd class="num">{{ s.largest_win|money }} / {{ s.largest_loss|money }}</dd>
+        <dt>Best / worst day</dt><dd class="num">{{ s.best_day|money }} / {{ s.worst_day|money }}</dd>
+        <dt>Avg points per trade</dt><dd class="num">{{ s.avg_points|num }}</dd>
+        <dt>Engine time</dt><dd class="num">{{ bt.runtime_ms }} ms</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="row" style="margin-bottom:10px">
+      <h3 style="margin:0">Trade log</h3><span class="spacer"></span>
+      <select id="f-side" style="width:auto"><option value="">Long &amp; short</option><option>long</option><option>short</option></select>
+      <select id="f-res" style="width:auto"><option value="">All trades</option><option value="w">Winners</option><option value="l">Losers</option></select>
+    </div>
+    <div class="table-wrap"><table id="trades">
+      <thead><tr>
+        <th class="sortable" data-k="n">#</th><th>Side</th><th class="sortable" data-k="entry_time">Entry</th><th class="r">Price</th>
+        <th class="sortable" data-k="exit_time">Exit</th><th class="r">Price</th><th>Reason</th>
+        <th class="r sortable" data-k="points">Points</th><th class="r sortable" data-k="pnl">P&amp;L</th>
+        <th class="r sortable" data-k="mae_points" title="Max adverse excursion">MAE</th><th class="r sortable" data-k="mfe_points" title="Max favourable excursion">MFE</th><th class="r sortable" data-k="minutes">Mins</th>
+      </tr></thead>
+      <tbody><tr><td colspan="12" class="muted">Loading…</td></tr></tbody>
+    </table></div>
+    <div class="pager"><span id="pinfo"></span><button class="btn sm" id="prev">‹</button><button class="btn sm" id="next">›</button></div>
+  </div>
+  {% endif %}
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <h3>Strategy rules</h3>
+      {% if bt.spec.get('description') %}<p class="muted">{{ bt.spec.description }}</p>{% endif %}
+      <pre style="max-height:420px">{{ spec_pretty }}</pre>
+    </div>
+    <div class="card">
+      <h3>Tags</h3>
+      <form method="post" action="/app/b/{{ bt.public_id }}/tags" class="row">
+        <input name="tags" value="{{ bt.tag_list|join(', ') }}" placeholder="orb, nq, keeper" style="flex:1" {{ 'disabled' if not plan.tools }}>
+        <button class="btn" {{ 'disabled' if not plan.tools }}>Save</button>
+      </form>
+      {% if not plan.tools %}<p class="small muted" style="margin-top:8px">Tags, compare, re-runs and CSV export come with <a href="/app/billing">Trader and Pro</a>.</p>{% endif %}
+      <h3 style="margin-top:24px">How this was simulated</h3>
+      <p class="small muted">Signals on {{ bt.timeframe }} bars, fills on 1-minute bars. Market orders fill at the next minute's open. Targets and limits need a one-tick trade-through. Stop beats target inside the same minute. Slippage {{ bt.spec.get('slippage_ticks', 1) }} tick(s) per side, commission ${{ bt.spec.get('commission_per_side', 'default') }} per side. <a href="/docs#fills">Details</a></p>
+      <form method="post" action="/app/b/{{ bt.public_id }}/delete" onsubmit="return confirm('Delete this backtest permanently?')" style="margin-top:20px">
+        <button class="btn sm danger">Delete backtest</button>
+      </form>
+    </div>
+  </div>
+</main>
+{% if s.trades %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const col = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const eq = {{ bt.equity|tojson_safe }};
+  const years = {{ s.by_year|tojson_safe }}, hours = {{ s.by_hour|tojson_safe }};
+  const draw = () => {
+    BP.line(document.getElementById("eq"), [{name: "Equity", color: col("--s1"), points: eq}], {height: 300, label: "Equity curve"});
+    BP.line(document.getElementById("dd"), [{name: "Drawdown", color: col("--neg"), points: BP.drawdown(eq)}], {height: 130, area: true, label: "Drawdown"});
+    BP.bars(document.getElementById("years"), years.map(y => ({label: String(y.year), value: y.net, detail: `${y.trades} trades · ${y.win_rate}% win`})), {height: 200, label: "Net P&L by year"});
+    BP.bars(document.getElementById("hours"), hours.map(h => ({label: h.hour, value: h.net, detail: `${h.trades} trades · ${h.win_rate}% win`})), {height: 200, label: "Net P&L by entry hour"});
+  };
+  draw(); addEventListener("resize", draw);
+
+  // trade log
+  let all = [], view = [], page = 0, key = "n", dir = 1; const per = 50;
+  const tbody = document.querySelector("#trades tbody");
+  const money = BP.money;
+  function apply() {
+    const side = document.getElementById("f-side").value, res = document.getElementById("f-res").value;
+    view = all.filter(t => (!side || t.side === side) && (!res || (res === "w" ? t.pnl > 0 : t.pnl <= 0)));
+    view.sort((a, b) => (a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : 0) * dir);
+    page = Math.min(page, Math.max(0, Math.ceil(view.length / per) - 1));
+    render();
+  }
+  function render() {
+    const rows = view.slice(page * per, page * per + per);
+    tbody.innerHTML = rows.map(t => `<tr>
+      <td class="num faint">${t.n}</td><td>${t.side}</td><td class="num">${t.entry_time}</td><td class="r num">${t.entry_price}</td>
+      <td class="num">${t.exit_time}</td><td class="r num">${t.exit_price}</td><td class="small">${t.exit_reason.replace("_", " ")}</td>
+      <td class="r num">${t.points}</td><td class="r num ${t.pnl > 0 ? "pos" : "neg"}">${money(t.pnl)}</td>
+      <td class="r num faint">${t.mae_points}</td><td class="r num faint">${t.mfe_points}</td><td class="r num faint">${t.minutes}</td></tr>`).join("")
+      || `<tr><td colspan="12" class="muted">No trades match.</td></tr>`;
+    document.getElementById("pinfo").textContent = view.length ? `${page * per + 1}–${Math.min(view.length, (page + 1) * per)} of ${view.length.toLocaleString()}` : "";
+  }
+  document.getElementById("prev").onclick = () => { if (page > 0) { page--; render(); } };
+  document.getElementById("next").onclick = () => { if ((page + 1) * per < view.length) { page++; render(); } };
+  document.getElementById("f-side").onchange = document.getElementById("f-res").onchange = () => { page = 0; apply(); };
+  document.querySelectorAll("#trades th.sortable").forEach(th => th.onclick = () => { dir = key === th.dataset.k ? -dir : 1; key = th.dataset.k; apply(); });
+  fetch("/app/b/{{ bt.public_id }}/trades.json").then(r => r.json()).then(d => { all = d; apply(); });
+});
+</script>
+{% endif %}
+{% endblock %}

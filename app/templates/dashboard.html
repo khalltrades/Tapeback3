@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Your vault · {{ full_name }}{% endblock %}
+{% block body %}
+<main class="wrap page">
+  <div class="page-head">
+    <div><h1>Your vault</h1><div class="muted small">{{ total }} backtest{{ '' if total == 1 else 's' }} · {{ plan.name }} plan · <span class="num">{{ user.credits }}</span> credits left</div></div>
+    <span class="spacer"></span>
+    <button class="btn" onclick="document.getElementById('runner').classList.toggle('hide')">Paste rules manually</button>
+    <a class="btn primary" href="#connect">Connect your AI</a>
+  </div>
+
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+  {% if request.query_params.get('rotated') %}<div class="flash ok">New connector link created. The old one stops working now, so update it in your AI app.</div>{% endif %}
+  {% if user.credits == 0 %}<div class="flash error">You're out of credits. <a href="/app/billing">Pick a plan</a> to keep testing.</div>{% endif %}
+
+  <div id="runner" class="card {{ '' if open_runner else 'hide' }}" style="margin-bottom:18px">
+    <form method="post" action="/app/run">
+      <div class="row" style="margin-bottom:10px">
+        <h3 style="margin:0">Run from JSON</h3>
+        <span class="spacer"></span>
+        <span class="small muted">Examples:</span>
+        {% for ex in examples %}<button type="button" class="btn sm" data-ex="{{ loop.index0 }}">{{ ex.spec.symbol }} {{ ex.spec.timeframe }}</button>{% endfor %}
+      </div>
+      <textarea name="spec" id="spec" spellcheck="false">{{ example }}</textarea>
+      <div class="row" style="margin-top:12px">
+        <a class="small" href="/docs" target="_blank">Strategy language reference</a>
+        <span class="spacer"></span>
+        <button class="btn primary" type="submit" {{ 'disabled' if user.credits <= 0 }}>Run backtest · 1 credit</button>
+      </div>
+    </form>
+  </div>
+
+  {% if backtests or q or tag or symbol %}
+  <form class="row" method="get" style="margin-bottom:12px">
+    <input name="q" value="{{ q }}" placeholder="Search by name" style="max-width:260px">
+    <select name="symbol" style="max-width:120px" onchange="this.form.submit()">
+      <option value="">All markets</option>
+      {% for s in ['NQ','MNQ','ES','MES','GC','MGC'] %}<option {{ 'selected' if symbol == s }}>{{ s }}</option>{% endfor %}
+    </select>
+    {% if all_tags %}<select name="tag" style="max-width:160px" onchange="this.form.submit()">
+      <option value="">All tags</option>{% for t in all_tags %}<option {{ 'selected' if tag == t }}>{{ t }}</option>{% endfor %}
+    </select>{% endif %}
+    <span class="spacer"></span>
+    <button type="button" class="btn sm" id="cmp" disabled title="{{ '' if plan.tools else 'Trader and Pro plans' }}">Compare selected</button>
+  </form>
+  <div class="card" style="padding:0">
+    <div class="table-wrap"><table>
+      <thead><tr><th style="width:28px"></th><th>Name</th><th>Market</th><th class="r">Trades</th><th class="r">Win %</th><th class="r">PF</th><th class="r">Net P&amp;L</th><th class="r">Max DD</th><th>Verdict</th><th>Tags</th><th class="r">Run</th></tr></thead>
+      <tbody>
+      {% for b in backtests %}{% set s = b.stats %}
+        <tr>
+          <td><input type="checkbox" class="pick" value="{{ b.public_id }}" style="width:auto"></td>
+          <td><a href="/app/b/{{ b.public_id }}">{{ b.name }}</a>{% if b.source == 'ai' %} <span class="pill" title="Run by your AI assistant">AI</span>{% endif %}</td>
+          <td>{{ b.symbol }} <span class="faint">{{ b.timeframe }}</span></td>
+          <td class="r num">{{ b.n_trades }}</td>
+          <td class="r num">{{ s.win_rate|num(1) }}</td>
+          <td class="r num">{{ b.profit_factor|num }}</td>
+          <td class="r num {{ 'pos' if b.net_pnl > 0 else 'neg' if b.net_pnl < 0 }}">{{ b.net_pnl|money }}</td>
+          <td class="r num">{{ s.max_drawdown|money }}</td>
+          <td class="small">{{ s.verdict.label }}</td>
+          <td>{% for t in b.tag_list %}<span class="pill tag">{{ t }}</span> {% endfor %}</td>
+          <td class="r small faint">{{ b.created_at.strftime('%b %d') }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="11" class="muted">Nothing matches.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  {% else %}
+  <div class="card" style="text-align:center;padding:44px">
+    <h2>Your vault is empty</h2>
+    <p class="muted">Connect your AI below and ask it to backtest something, or paste rules manually.</p>
+  </div>
+  {% endif %}
+
+  <section id="connect" class="card" style="margin-top:22px">
+    <h2>Connect your AI assistant</h2>
+    <p class="muted">This link is your key: anyone with it can run tests on your credits. Keep it private.</p>
+    <div class="connector">
+      <input id="conn" readonly value="{{ connector }}">
+      <button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('conn').value);this.textContent='Copied'">Copy</button>
+    </div>
+    <div class="tabs" style="margin-top:18px">
+      <button class="on" data-tab="claude">Claude</button><button data-tab="chatgpt">ChatGPT</button><button data-tab="cursor">Cursor</button>
+    </div>
+    <div data-pane="claude"><ol class="muted">
+      <li>In Claude, open <b>Settings → Connectors</b> and choose <b>Add custom connector</b>.</li>
+      <li>Name it <b>{{ app_name }}</b> and paste the link above. Leave the OAuth fields empty.</li>
+      <li>In a chat, turn on {{ app_name }} from the tools menu and ask: <i>"Backtest a 15 minute opening range breakout on NQ."</i></li>
+    </ol></div>
+    <div data-pane="chatgpt" class="hide"><ol class="muted">
+      <li>In ChatGPT, open <b>Settings → Apps &amp; Connectors → Advanced settings</b> and turn on <b>Developer mode</b>.</li>
+      <li>Create a connector, paste the link above as the MCP server URL and choose <b>No authentication</b>.</li>
+      <li>Start a chat with the connector enabled and describe your strategy.</li>
+    </ol></div>
+    <div data-pane="cursor" class="hide">
+      <p class="muted">Add this to <code>~/.cursor/mcp.json</code> (or your project's <code>.cursor/mcp.json</code>):</p>
+      <pre>{ "mcpServers": { "{{ app_name|lower }}": { "url": "{{ connector }}" } } }</pre>
+    </div>
+    <form method="post" action="/app/connector/rotate" onsubmit="return confirm('Create a new link? The current one stops working immediately.')">
+      <button class="btn sm ghost">Leaked it? Create a new link</button>
+    </form>
+  </section>
+</main>
+<script>
+  const EX = {{ examples|map(attribute='spec')|list|tojson_safe }};
+  document.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => document.getElementById("spec").value = JSON.stringify(EX[+b.dataset.ex], null, 2));
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll("[data-pane]").forEach(p => p.classList.toggle("hide", p.dataset.pane !== b.dataset.tab));
+  });
+  const picks = () => [...document.querySelectorAll(".pick:checked")].map(x => x.value);
+  const cmp = document.getElementById("cmp");
+  if (cmp) {
+    document.querySelectorAll(".pick").forEach(p => p.onchange = () => { const n = picks().length; cmp.disabled = n < 2 || n > 6; cmp.textContent = n ? `Compare selected (${n})` : "Compare selected"; });
+    cmp.onclick = () => location.href = "/app/compare?ids=" + picks().join(",");
+  }
+</script>
+{% endblock %}

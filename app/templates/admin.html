@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Admin · {{ full_name }}{% endblock %}
+{% block body %}
+<main class="wrap page">
+  <h1>Admin</h1>
+  <div class="grid g4" style="margin:16px 0">
+    <div class="card"><div class="muted small">Users</div><div class="price">{{ users|length }}</div></div>
+    <div class="card"><div class="muted small">Paying</div><div class="price">{{ paying }}</div></div>
+    <div class="card"><div class="muted small">MRR (list price)</div><div class="price">${{ mrr }}</div></div>
+    <div class="card"><div class="muted small">Data</div>{% for s, c in coverage.items() %}<div class="small">{{ s }}: {% if c %}{{ c.first }} → {{ c.last }}{% else %}<span class="neg">missing</span>{% endif %}</div>{% endfor %}</div>
+  </div>
+
+  <div class="card">
+    <h3>Referral payouts owed</h3>
+    <table><thead><tr><th>Referrer</th><th class="r">Owed</th><th></th></tr></thead><tbody>
+      {% for rid, email, cents in owed %}<tr><td>{{ email }}</td><td class="r num">${{ '%.2f'|format(cents / 100) }}</td>
+        <td class="r"><form method="post" action="/admin/payout/{{ rid }}" onsubmit="return confirm('Mark all as paid?')"><button class="btn sm">Mark paid</button></form></td></tr>
+      {% else %}<tr><td colspan="3" class="muted">Nothing owed.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+
+  <div class="card" style="margin-top:16px;padding:0"><div class="table-wrap"><table>
+    <thead><tr><th>Email</th><th>Plan</th><th>Status</th><th class="r">Credits</th><th class="r">Tests</th><th>Joined</th><th>Grant credits</th></tr></thead>
+    <tbody>{% for u in users %}<tr>
+      <td>{{ u.email }}</td><td>{{ u.plan }}</td><td class="small muted">{{ u.subscription_status }}</td>
+      <td class="r num">{{ u.credits }}</td><td class="r num">{{ counts.get(u.id, 0) }}</td><td class="small faint">{{ u.created_at.strftime('%Y-%m-%d') }}</td>
+      <td><form method="post" action="/admin/credits" class="row" style="gap:6px"><input type="hidden" name="user_id" value="{{ u.id }}"><input name="amount" type="number" value="10" style="width:80px;padding:5px 8px"><button class="btn sm">Add</button></form></td>
+    </tr>{% endfor %}</tbody>
+  </table></div></div>
+</main>
+{% endblock %}

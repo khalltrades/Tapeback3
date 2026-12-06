@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Risk disclosure &amp; terms · {{ full_name }}{% endblock %}
+{% block body %}
+<main class="wrap page" style="max-width:820px">
+  <h1>Risk disclosure &amp; terms</h1>
+  <p class="muted">{{ app_name }} is a product of KhallTrades.</p>
+  <p class="flash error">TEMPLATE: have a lawyer review and complete this page before you take payments.</p>
+
+  <h2>Hypothetical performance</h2>
+  <p class="muted">All results produced by {{ app_name }} are hypothetical. Hypothetical or simulated performance results have certain limitations. Unlike an actual performance record, simulated results do not represent actual trading. Because the trades have not been executed, the results may have under- or over-compensated for the impact, if any, of certain market factors, such as lack of liquidity. Simulated trading programs in general are also subject to the fact that they are designed with the benefit of hindsight. No representation is being made that any account will or is likely to achieve profit or losses similar to those shown.</p>
+
+  <h2>Not investment advice</h2>
+  <p class="muted">{{ app_name }} is a software research tool. Nothing on this site or in any backtest is a recommendation to buy or sell any futures contract or other instrument. Trading futures involves substantial risk of loss and is not suitable for everyone. You are solely responsible for your trading decisions.</p>
+
+  <h2>Data</h2>
+  <p class="muted">Historical prices come from third-party sources, may contain errors or gaps, and are presented as a continuous front-month series. Results depend on modelling assumptions described in the <a href="/docs#fills">documentation</a>.</p>
+
+  <h2>Your account</h2>
+  <p class="muted">Keep your connector link private; anyone holding it can run backtests on your credits. Subscriptions renew monthly until cancelled from the billing page. Credits reset each billing period and do not roll over. [Refund policy] [Governing law] [Contact: {{ support_email }}]</p>
+
+  <h2>Privacy</h2>
+  <p class="muted">We store your email, a hashed password, your billing customer ID (payments are processed by Stripe) and the backtests you run. We don't sell your data or look at your strategies except to provide support you ask for. [Complete with your privacy policy.]</p>
+
+  <h2>Third parties</h2>
+  <p class="muted">{{ app_name }} is not affiliated with Anthropic, OpenAI, Anysphere (Cursor) or CME Group. Product names are trademarks of their owners.</p>
+</main>
+{% endblock %}

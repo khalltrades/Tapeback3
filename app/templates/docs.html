@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Strategy language · {{ full_name }}{% endblock %}
+{% block body %}
+<main class="wrap page" style="max-width:900px">
+  <span class="eyebrow">Reference</span>
+  <h1>The strategy language</h1>
+  <p class="muted">Your AI assistant writes this for you, so most people never touch it. It's here so you can check exactly what was tested, or write rules by hand. A strategy is a JSON object; rules are short expressions like <code>close &gt; or_high(30) and time &lt; '11:00'</code>.</p>
+
+  <h2 style="margin-top:36px">Markets</h2>
+  <table><thead><tr><th>Symbol</th><th>Contract</th><th class="r">$ / point</th><th class="r">Tick</th><th>Regular session (NY)</th><th>Data</th></tr></thead>
+  <tbody>{% for c in contracts %}{% set cov = coverage.get(c.data_symbol) %}<tr><td><b>{{ c.symbol }}</b></td><td>{{ c.name }}</td><td class="r num">{{ c.point_value|num(0) }}</td><td class="r num">{{ c.tick_size }}</td><td>{{ c.rth_open }}–{{ c.rth_close }}</td><td class="small muted">{% if cov %}{{ cov.first }} → {{ cov.last }}{% else %}not loaded{% endif %}</td></tr>{% endfor %}</tbody></table>
+
+  <h2 style="margin-top:36px">Fields</h2>
+  <table><tbody>
+    <tr><td><code>name</code></td><td>Required. What you'll see in the vault.</td></tr>
+    <tr><td><code>symbol</code>, <code>timeframe</code></td><td>e.g. <code>"NQ"</code>, <code>"5m"</code>. Timeframes from 1m to 4h; bars align to the regular-session open.</td></tr>
+    <tr><td><code>start</code>, <code>end</code></td><td>Session dates <code>YYYY-MM-DD</code>. Default: all data.</td></tr>
+    <tr><td><code>long_entry</code>, <code>short_entry</code></td><td>Conditions checked when each bar closes.</td></tr>
+    <tr><td><code>long_order</code>, <code>short_order</code></td><td><code>{"type": "market"|"stop"|"limit", "price": "...", "valid_bars": 1}</code>. Market fills at the next minute's open. If both a long and a short stop/limit order are placed, they're one-cancels-other.</td></tr>
+    <tr><td><code>entry_window</code></td><td><code>{"start": "09:45", "end": "11:00"}</code>, checked against the signal bar's close time.</td></tr>
+    <tr><td><code>days</code>, <code>max_trades_per_day</code></td><td>Weekdays as numbers 0 (Mon) to 4 (Fri); cap on entries per session.</td></tr>
+    <tr><td><code>stop</code>, <code>target</code></td><td><code>{"type": "points"|"ticks"|"percent"|"atr"|"price"|"r", "value": 2}</code>. <code>price</code> takes an expression such as <code>"or_low(30)"</code>; <code>r</code> (targets only) is a multiple of the initial stop distance.</td></tr>
+    <tr><td><code>trailing_stop</code></td><td>Trails the best price since entry (points, ticks, percent or atr).</td></tr>
+    <tr><td><code>breakeven_after</code></td><td>Moves the stop to entry once price has moved this far in your favour.</td></tr>
+    <tr><td><code>long_exit</code>, <code>short_exit</code></td><td>Condition that exits at the next minute's open.</td></tr>
+    <tr><td><code>exit_time</code>, <code>max_bars_in_trade</code></td><td>Flatten at a time of day, or after N bars.</td></tr>
+    <tr><td><code>flatten_at_session_end</code></td><td>Default <code>true</code>: close at the 17:00 ET session end. Set <code>false</code> for swing trades.</td></tr>
+    <tr><td><code>contracts</code>, <code>commission_per_side</code>, <code>slippage_ticks</code></td><td>Size and costs. Defaults: 1 contract, $2.50 per side for minis ($0.85 micros), 1 tick slippage per side.</td></tr>
+  </tbody></table>
+
+  <h2 style="margin-top:36px">Expressions</h2>
+  <p class="muted">Numbers, <code>+ - * /</code>, comparisons, <code>and</code> / <code>or</code> / <code>not</code>, parentheses, and times written as <code>'HH:MM'</code> (New York time).</p>
+  <h3>Variables</h3>
+  <table><tbody>{% for k, v in variables.items() %}<tr><td><code>{{ k }}</code></td><td class="muted">{{ v }}</td></tr>{% endfor %}</tbody></table>
+  <h3 style="margin-top:20px">Functions</h3>
+  <table><tbody>{% for name, f in functions.items() %}{% set doc = f[1] %}<tr><td style="white-space:nowrap"><code>{{ doc.split(' ', 1)[0] }}</code></td><td class="muted">{{ doc.split(' ', 1)[1] if ' ' in doc else '' }}</td></tr>{% endfor %}</tbody></table>
+
+  <h2 id="fills" style="margin-top:36px">How fills are simulated</h2>
+  <ul class="rules">{% for line in rules.strip().split('\n')[1:] %}<li>{{ line.lstrip('- ') }}</li>{% endfor %}</ul>
+
+  <h2 style="margin-top:36px">Examples</h2>
+  {% for ex in examples %}<h3>{{ ex.title }}</h3><pre>{{ ex.spec|tojson(indent=2) }}</pre>{% endfor %}
+  <p class="small muted">Plain-text version for AI tools: <a href="/docs/guide.txt">/docs/guide.txt</a></p>
+</main>
+{% endblock %}

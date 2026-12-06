@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Compare · {{ full_name }}{% endblock %}
+{% block body %}
+<main class="wrap page">
+  <div class="page-head"><div><div class="small muted"><a href="/app">Vault</a> / compare</div><h1>Compare backtests</h1></div></div>
+  {% if error %}<div class="flash error">{{ error }}</div>{% if 'Trader' in error %}<a class="btn primary" href="/app/billing">See plans</a>{% endif %}{% endif %}
+  {% if table %}
+  <div class="card">
+    <div class="legend" id="lg"></div>
+    <div class="chart" id="eq"></div>
+    <p class="small faint" style="margin:8px 0 0">Closed-trade equity after costs. Different markets and contract sizes are in their own dollars, so compare shape as much as size.</p>
+  </div>
+  <div class="card" style="margin-top:16px;padding:0"><div class="table-wrap"><table>
+    <thead><tr><th>Metric</th>{% for b in table.backtests %}<th class="r"><a href="/app/b/{{ b.id }}">{{ b.name }}</a><div class="faint" style="text-transform:none;font-weight:400">{{ b.symbol }} · {{ b.timeframe }}</div></th>{% endfor %}</tr></thead>
+    <tbody>
+      <tr><td class="muted">Verdict</td>{% for b in table.backtests %}<td class="r small">{{ b.verdict }}</td>{% endfor %}</tr>
+      {% for row in table.rows %}<tr><td class="muted">{{ row.metric }}</td>{% for v in row['values'] %}<td class="r num">{{ v|cell }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table></div></div>
+  <script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const col = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    const slots = ["--s1","--s2","--s3","--s4","--s5","--s6"].map(col);
+    const curves = {{ curves|tojson_safe }}.map((c, i) => ({name: c.name, color: slots[i], points: c.points}));
+    document.getElementById("lg").innerHTML = curves.map(c => `<span style="--c:${c.color}">${c.name.replace(/</g,"&lt;")}</span>`).join("");
+    const draw = () => BP.line(document.getElementById("eq"), curves, {height: 320, label: "Equity curves"});
+    draw(); addEventListener("resize", draw);
+  });
+  </script>
+  {% endif %}
+</main>
+{% endblock %}
