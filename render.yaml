@@ -3,7 +3,7 @@ services:
   - type: web
     name: tapeback
     runtime: docker
-    plan: standard            # 1 CPU / 2 GB RAM. Move to a 4 GB plan once 15 years of real data is loaded.
+    plan: 1c-2g               # 1 CPU / 2 GB RAM
     region: ohio
     healthCheckPath: /healthz
     disk:
@@ -32,7 +32,7 @@ services:
 
 databases:
   - name: tapeback-db
-    plan: basic-256mb
+    plan: 0.1c-256mb
     region: ohio
     databaseName: tapeback
     user: tapeback
