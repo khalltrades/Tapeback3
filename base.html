@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ full_name }}: backtest futures strategies by describing them{% endblock %}</title>
+<meta name="description" content="Describe a futures strategy to your AI assistant and test it on years of 1-minute NQ, ES and gold data with realistic fills and costs.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 18'><path d='M13 2 L2.5 9 L13 16 Z' fill='%23d4f24a' opacity='.55'/><path d='M24 2 L13.5 9 L24 16 Z' fill='%23d4f24a'/></svg>">
+<link rel="stylesheet" href="/static/style.css?v=1">
+<script src="/static/charts.js?v=1" defer></script>
+</head>
+<body>
+{% if demo %}<div class="demo-banner">Running on synthetic demo data. Results are not real market history.</div>{% endif %}
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 26 18" aria-hidden="true"><path d="M13 2 L2.5 9 L13 16 Z" fill="var(--accent)" opacity=".55"/><path d="M24 2 L13.5 9 L24 16 Z" fill="var(--accent)"/></svg>{{ app_name }}{% if app_byline %}<span class="byline">{{ app_byline }}</span>{% endif %}</a>
+  <div class="links">
+    {% if user %}
+      <a href="/app" class="{{ 'on' if request.url.path.startswith('/app') and not request.url.path.startswith('/app/billing') and not request.url.path.startswith('/app/referrals') }}">Vault</a>
+      <a href="/docs">Strategy language</a>
+      <a href="/app/referrals" class="{{ 'on' if request.url.path.startswith('/app/referrals') }}">Refer &amp; earn</a>
+      <a href="/app/billing" class="{{ 'on' if request.url.path.startswith('/app/billing') }}"><span class="num">{{ user.credits }}</span> credits</a>
+      {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
+      <form method="post" action="/logout" style="margin:0"><button class="btn sm ghost">Log out</button></form>
+    {% else %}
+      <a href="/#how">How it works</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/docs">Docs</a>
+      <a href="/login">Log in</a>
+      <a class="btn primary sm" href="/signup" style="color:var(--accent-ink)">Start free</a>
+    {% endif %}
+  </div>
+</div></nav>
+{% block body %}{% endblock %}
+<footer><div class="wrap">
+  <div class="row" style="margin-bottom:18px">
+    <a class="brand" href="/" style="font-size:14px"><svg class="brand-mark" viewBox="0 0 26 18" aria-hidden="true"><path d="M13 2 L2.5 9 L13 16 Z" fill="var(--accent)" opacity=".55"/><path d="M24 2 L13.5 9 L24 16 Z" fill="var(--accent)"/></svg>{{ full_name }}</a>
+    <span class="spacer"></span>
+    <a href="/docs">Docs</a><a href="/legal">Risk disclosure &amp; terms</a><a href="mailto:{{ support_email }}">Support</a>
+  </div>
+  <p class="disclaimer">Hypothetical or simulated performance results have inherent limitations. They are prepared with the benefit of hindsight, do not represent actual trading, and may not reflect the impact of liquidity, slippage, fees or the emotional pressure of trading real money. No representation is made that any account will or is likely to achieve profits or losses similar to those shown. Futures trading involves substantial risk of loss and is not suitable for every investor. {{ full_name }} is a research tool and does not provide investment advice. Not affiliated with Anthropic, OpenAI, Anysphere or CME Group.</p>
+  <p>© {{ full_name }}</p>
+</div></footer>
+</body>
+</html>

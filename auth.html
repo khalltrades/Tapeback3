@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Create your account' if mode == 'signup' else 'Log in' }} · {{ full_name }}{% endblock %}
+{% block body %}
+<main class="wrap">
+  <form class="form-card" method="post" action="/{{ mode }}">
+    <h1 style="font-size:24px">{{ 'Create your vault' if mode == 'signup' else 'Welcome back' }}</h1>
+    <p class="muted small">{% if mode == 'signup' %}{{ free_credits }} free backtests, no card needed.{% else %}Log in to your vault.{% endif %}</p>
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" required autocomplete="email" value="{{ email or '' }}">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required minlength="8" autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}">
+    <button class="btn primary" type="submit">{{ 'Create account' if mode == 'signup' else 'Log in' }}</button>
+    <p class="small muted" style="margin:16px 0 0;text-align:center">
+      {% if mode == 'signup' %}Have an account? <a href="/login">Log in</a>{% else %}New here? <a href="/signup">Create an account</a>{% endif %}
+    </p>
+    {% if mode == 'signup' %}<p class="small faint" style="margin-top:14px">By signing up you agree to the <a href="/legal">terms and risk disclosure</a>.</p>{% endif %}
+  </form>
+</main>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Refer &amp; earn · {{ full_name }}{% endblock %}
+{% block body %}
+<main class="wrap page">
+  <div class="page-head"><div><h1>Refer traders, earn {{ rate }}%</h1>
+    <div class="muted">You get {{ rate }}% of every payment from people who sign up with your link, for as long as they stay subscribed.</div></div></div>
+  <div class="card">
+    <label style="margin-top:0">Your link</label>
+    <div class="connector"><input id="ref" readonly value="{{ link }}"><button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('ref').value);this.textContent='Copied'">Copy</button></div>
+    <p class="small faint" style="margin-top:10px">Share it in your Discord, course or socials. Signups are credited for 60 days after the first click.</p>
+  </div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card"><div class="muted small">Signed up</div><div class="price">{{ referred|length }}</div></div>
+    <div class="card"><div class="muted small">Paying now</div><div class="price">{{ referred|selectattr('plan', 'in', plans)|list|length }}</div></div>
+    <div class="card"><div class="muted small">Owed to you / paid out</div><div class="price">${{ '%.2f'|format(owed / 100) }} <small>/ ${{ '%.2f'|format(paid / 100) }}</small></div></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Commission history</h3>
+    <table><thead><tr><th>Date</th><th class="r">Commission</th><th>Status</th></tr></thead>
+    <tbody>{% for e in earnings %}<tr><td>{{ e.created_at.strftime('%Y-%m-%d') }}</td><td class="r num">${{ '%.2f'|format(e.amount_cents / 100) }}</td><td>{{ 'Paid' if e.paid_out else 'Pending' }}</td></tr>{% else %}<tr><td colspan="3" class="muted">No commissions yet.</td></tr>{% endfor %}</tbody></table>
+    <p class="small faint" style="margin-top:10px">Payouts are sent monthly once you're owed at least $25. Email {{ support_email }} with your payout details.</p>
+  </div>
+</main>
+{% endblock %}

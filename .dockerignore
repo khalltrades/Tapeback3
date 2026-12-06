@@ -1,0 +1,7 @@
+.git
+.env
+*.db
+data/*.parquet
+data/DEMO_DATA
+__pycache__
+.pytest_cache

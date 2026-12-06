@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Plan &amp; credits · {{ full_name }}{% endblock %}
+{% block body %}
+<main class="wrap page">
+  <div class="page-head">
+    <div><h1>Plan &amp; credits</h1>
+      <div class="muted small">{{ plan.name }}{% if user.subscription_status %} · {{ user.subscription_status }}{% endif %} · <span class="num">{{ user.credits }}</span> credits left</div></div>
+    <span class="spacer"></span>
+    {% if billing_enabled and user.stripe_customer_id %}
+    <form method="post" action="/app/billing/portal"><button class="btn">Manage billing &amp; invoices</button></form>
+    {% endif %}
+  </div>
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+  {% if fake_billing %}<div class="flash ok">Test mode: Stripe isn't configured, so choosing a plan switches it instantly with no payment.</div>{% endif %}
+
+  <div class="grid g3">
+    {% for p in plans.values() %}
+    <div class="card price-card {{ 'featured' if user.plan == p.key }}">
+      <div class="row"><h3 style="margin:0">{{ p.name }}</h3>{% if user.plan == p.key %}<span class="spacer"></span><span class="pill" style="color:var(--accent);border-color:var(--accent)">Current</span>{% endif %}</div>
+      <div class="price" style="margin-top:10px">${{ p.price }}<small>/month</small></div>
+      <ul>{% for f in p.features %}<li>{{ f }}</li>{% endfor %}</ul>
+      {% if user.plan != p.key %}
+      <form method="post" action="/app/billing/checkout/{{ p.key }}">
+        <button class="btn {{ 'primary' if p.key == 'trader' }}" style="width:100%" {{ 'disabled' if not (billing_enabled or fake_billing) }}>
+          {{ 'Switch to ' if user.plan in plans else 'Choose ' }}{{ p.name }}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if not billing_enabled and not fake_billing %}<p class="small muted" style="margin-top:12px">Checkout isn't switched on yet.</p>{% endif %}
+
+  <div class="card" style="margin-top:22px">
+    <h3>Credit history</h3>
+    <table>
+      <thead><tr><th>When</th><th>What</th><th class="r">Change</th></tr></thead>
+      <tbody>{% for e in ledger %}<tr><td class="small faint">{{ e.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ e.reason }}</td><td class="r num {{ 'pos' if e.delta > 0 else '' }}">{{ '+' if e.delta > 0 }}{{ e.delta }}</td></tr>{% else %}<tr><td colspan="3" class="muted">No activity yet.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</main>
+{% endblock %}

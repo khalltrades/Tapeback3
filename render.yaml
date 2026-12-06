@@ -1,0 +1,38 @@
+# One-click Render setup: Render dashboard -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: tapeback
+    runtime: docker
+    plan: standard            # 1 CPU / 2 GB RAM. Move to a 4 GB plan once 15 years of real data is loaded.
+    region: ohio
+    healthCheckPath: /healthz
+    disk:
+      name: market-data
+      mountPath: /data/market
+      sizeGB: 5
+    envVars:
+      - key: BASE_URL
+        value: https://tapebacktrading.com
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tapeback-db
+          property: connectionString
+      - key: DATA_DIR
+        value: /data/market
+      - key: ADMIN_EMAILS
+        sync: false           # Render asks you for this: the email you'll sign up with
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: ALLOW_FAKE_BILLING
+        value: "0"
+      - key: DEMO_DATA_ON_BOOT
+        value: "1"
+
+databases:
+  - name: tapeback-db
+    plan: basic-256mb
+    region: ohio
+    databaseName: tapeback
+    user: tapeback
